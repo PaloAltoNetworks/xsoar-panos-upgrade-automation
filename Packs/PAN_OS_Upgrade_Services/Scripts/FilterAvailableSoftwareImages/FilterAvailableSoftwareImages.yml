@@ -11,10 +11,10 @@ comment: Given a table containing installed ("current") PAN-OS Software images, 
 commonfields:
   id: FilterAvailableSoftwareImages
   version: -1
-contentitemexportablefields:
-  contentitemfields:
-    fromServerVersion: ''
 dockerimage: demisto/python3:3.10.5.31928
+enabled: true
+engineinfo: {}
+mainengineinfo: {}
 name: FilterAvailableSoftwareImages
 outputs:
 - contextPath: FilteredSoftwareVersions.Result.hostid
@@ -59,6 +59,7 @@ outputs:
 - contextPath: FilteredSoftwareVersions.Result.next_upgrade_version
   description: The next software version on the path to the target version.
   type: Unknown
+pswd: ''
 runas: DBotWeakRole
 runonce: false
 script: ''

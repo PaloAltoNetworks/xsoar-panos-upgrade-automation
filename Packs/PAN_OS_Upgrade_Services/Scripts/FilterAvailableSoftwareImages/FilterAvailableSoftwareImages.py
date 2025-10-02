@@ -1,6 +1,8 @@
 import demistomock as demisto  # noqa: F401
 from CommonServerPython import *  # noqa: F401
 
+
+
 """
 Filters a list of software images to the ones that can be upgraded or downgraded to.
 """
@@ -75,14 +77,10 @@ def check_if_feature_version_update(left_image_version: str, right_image_version
             return left_image_version
 
 
-def get_hotfix_version(minor_version_str: str):
-    if len(minor_version_str.split("-")) == 2:
-        minor_version_hotfix = minor_version_str.split("-")[-1]
-        minor_version_hotfix = minor_version_hotfix.replace("h", "")
-        minor_version_hotfix = minor_version_hotfix.replace("b", "")
-        return int(minor_version_hotfix)
-    else:
-        return 0
+def get_minor_version_as_float(minor_version_str: str):
+    minor_version_str = minor_version_str.replace("-h", ".")
+    minor_version_str = minor_version_str.replace("-b", ".")
+    return float(minor_version_str)
 
 
 def check_if_minor_version_update(left_image_version: str, right_image_version: str):
@@ -100,16 +98,10 @@ def check_if_minor_version_update(left_image_version: str, right_image_version: 
     left_minor_version = left_image_version.split(".")[-1]
     right_minor_version = right_image_version.split(".")[-1]
 
-    left_minor_version_wo_hotfix = int(left_minor_version.split("-")[0])
-    right_minor_version_wo_hotfix = int(right_minor_version.split("-")[0])
-
     if (left_major_version, left_feature_version) == (right_major_version, right_feature_version):
         # Any software images that share the major and feature releases are valid targets.
-        if left_minor_version_wo_hotfix < right_minor_version_wo_hotfix:
+        if get_minor_version_as_float(left_minor_version) < get_minor_version_as_float(right_minor_version):
             return left_image_version
-        elif left_minor_version_wo_hotfix == right_minor_version_wo_hotfix:
-            if get_hotfix_version(left_minor_version) < get_hotfix_version(right_minor_version):
-                return left_image_version
 
 
 def check_if_major_version_update(left_image_version: str, right_image_version: str, any_version_jump=False):
@@ -191,6 +183,10 @@ def calculate_upgrade_path(current_version, target_version: str, available_image
         path.append(next(image for image in possible_upgrade_versions if target_version == image.version))
         return path
 
+    # If there are no possible upgrade versions, return an empty path
+    if len(possible_upgrade_versions) == 0:
+        return []
+
     latest_available_upgrade_version = possible_upgrade_versions[0]
     path.append(latest_available_upgrade_version)
     return calculate_upgrade_path(latest_available_upgrade_version.version, target_version, available_images, path)
@@ -220,6 +216,9 @@ def main(installed_images: Union[list, dict], available_images: Union[list, dict
         all_software_upgrade_versions = trim_by_is_upgrade(installed_image.version,
                                                            available_images=available_images,
                                                            any_version_jump=True)
+
+        demisto.debug(f'all_software_upgrade_versions ---- {all_software_upgrade_versions}')
+
         for candidate_version in all_software_upgrade_versions:
             upgrade_path = []
             upgrade_path = calculate_upgrade_path(
@@ -228,15 +227,16 @@ def main(installed_images: Union[list, dict], available_images: Union[list, dict
                 upgrade_path
             )
 
-            result_upgrade_target_versions.append(
-                UpgradeVersionTarget(
-                    current_image=installed_image.version,
-                    target_version=candidate_version.version,
-                    upgrade_path=[image.version for image in upgrade_path],
-                    next_upgrade_version=upgrade_path[0].version,
-                    **vars(candidate_version),
+            if upgrade_path:
+                result_upgrade_target_versions.append(
+                    UpgradeVersionTarget(
+                        current_image=installed_image.version,
+                        target_version=candidate_version.version,
+                        upgrade_path=[image.version for image in upgrade_path],
+                        next_upgrade_version=upgrade_path[0].version,
+                        **vars(candidate_version),
+                    )
                 )
-            )
 
     return ScriptResult(
         versions=result_upgrade_target_versions
@@ -258,3 +258,4 @@ if __name__ in ('__main__', '__builtin__', 'builtins'):
         readable_output=readable_output
     )
     return_results(command_result)
+
